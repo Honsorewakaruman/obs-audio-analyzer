@@ -326,7 +326,6 @@ function drawEqChart(freqArray, sampleRate, eqLow, eqMid, eqHigh) {
   const midY = h * 0.52;
   const yForGainDb = (db) => midY - (clamp(db, -12, 12) / 12) * (h * 0.36);
 
-  // グリッド（縦：周波数）
   const freqTicks = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
   ctx.font = '11px sans-serif';
   ctx.textAlign = 'center';
@@ -342,7 +341,6 @@ function drawEqChart(freqArray, sampleRate, eqLow, eqMid, eqHigh) {
     ctx.fillText(f >= 1000 ? `${f/1000}k` : `${f}`, x, h - 8);
   });
 
-  // グリッド（横：0dB / ±6dB）
   [-6, 0, 6].forEach(g => {
     const y = yForGainDb(g);
     ctx.strokeStyle = g === 0 ? '#3a3a48' : '#23232c';
@@ -355,7 +353,6 @@ function drawEqChart(freqArray, sampleRate, eqLow, eqMid, eqHigh) {
     ctx.fillText(`${g > 0 ? '+'+g : g}dB`, 35, y + 4);
   });
 
-  // 録音した周波数バランス（相対描画）
   const binHz = (sampleRate / 2) / freqArray.length;
   ctx.beginPath();
   ctx.moveTo(40, h - 24);
@@ -372,7 +369,6 @@ function drawEqChart(freqArray, sampleRate, eqLow, eqMid, eqHigh) {
   ctx.fillStyle = 'rgba(154, 154, 166, 0.22)';
   ctx.fill();
 
-  // EQ補正カーブ（簡易ガウシアン合成 + 80Hz HPF）
   const bell = (f, f0, q, gain) => {
     const dist = Math.log2(f / f0);
     const width = 1 / q;
@@ -402,23 +398,16 @@ document.getElementById('analyzeBtn').addEventListener('click', () => {
   const s1 = recordedData[1]; // 普通
   const s2 = recordedData[2]; // 大きな声
 
-  // ノイズゲート算出
   const gateClose = round1(clamp(s0.maxPeakDb + 4, -60, -35));
   const gateOpen = round1(clamp(gateClose + 5, -55, -28));
-
-  // ゲイン算出（普通の話し声の平均を-18dBFS付近に合わせる）
   const gainDb = round1(clamp(-18 - s1.rmsDb, -6, 12));
-
-  // ゲイン適用後の予測値
   const postS1Peak = s1.avgPeakDb + gainDb;
 
-  // コンプレッサー算出
   const dynRange = Math.max(1, s2.maxPeakDb - s1.rmsDb);
   const compRatio = round1(clamp(dynRange > 22 ? 4.5 : (dynRange > 16 ? 3.5 : 2.5), 2, 6));
   const compThreshold = round1(clamp(postS1Peak - 5, -30, -10));
   const makeupGain = round1(clamp((postS1Peak - compThreshold) * (1 - 1/compRatio) * 0.4, 0, 5));
 
-  // 簡易EQ帯域平均
   const binHz = (audioCtx.sampleRate / 2) / s1.freq.length;
   const bandAvg = (low, high) => {
     const start = Math.floor(low / binHz);
