@@ -167,6 +167,9 @@
     border-radius: 2px;
     margin-right: 6px;
   }
+  .export-steps { margin: 14px 0 0; padding-left: 1.4em; font-size: 0.9rem; }
+  .export-steps li { margin-bottom: 4px; }
+  .export-note { font-size: 0.82rem; color: var(--muted); margin: 10px 0 0; }
 </style>
 </head>
 <body>
@@ -240,6 +243,14 @@
       </div>
 
       <div id="filtersOutput"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="exportHeading">OBSに取り込む</h2>
+      <p id="exportDesc" style="font-size:0.9rem; margin:0;"></p>
+      <button type="button" class="action-btn" id="exportLuaBtn" style="width:auto; padding:10px 20px;">OBS用スクリプト（.lua）をダウンロード</button>
+      <ol class="export-steps" id="exportSteps"></ol>
+      <p class="export-note" id="exportNote"></p>
     </div>
   </div>
 </div>
@@ -511,6 +522,7 @@ function setLang(lang) {
   if (lastAnalysis) {
     renderFilters(lastAnalysis);
   }
+  renderObsExportTexts();
 }
 
 let audioCtx, analyser, source, stream;
@@ -771,6 +783,323 @@ document.getElementById('analyzeBtn').addEventListener('click', () => {
   drawEqChart(s1.freq, audioCtx.sampleRate, eqLow, eqMid, eqHigh);
   document.getElementById('resultArea').scrollIntoView({ behavior: 'smooth' });
 });
+
+/* ============================================================
+   OBS用スクリプト（.lua）の書き出し
+   lastAnalysis の値から、OBSの「ツール」メニューの「スクリプト」で
+   読み込めるファイルを作る
+   ============================================================ */
+const OBS_EXPORT_TEXT = {
+  ja: {
+    heading: 'OBSに取り込む',
+    desc: 'この結果を入れたOBS用のスクリプトファイル（.lua）をダウンロードできます。OBSで読み込んでボタンを押すと、選んだマイクに上の順番でフィルターが追加されます。',
+    btn: 'OBS用スクリプト（.lua）をダウンロード',
+    steps: [
+      'OBSの「ツール」メニューから「スクリプト」を開き、左下の「＋」でダウンロードしたファイルを選びます。',
+      '右側の「適用先」で、マイクの音声ソースを選びます。',
+      '「フィルターを追加する」を押します。追加された内容はマイクの「フィルタ」画面で確認できます。'
+    ],
+    note: 'TDR Novaの設定はこのファイルに入りません。TDR Novaを使う場合は、スクリプトの「3バンドイコライザーを追加する」のチェックを外してから追加し、TDR Novaは手で追加して「6. ゲイン」の上へ移動してください。同じ種類のフィルターをすでに入れている場合は、古いほうを外してください。追加したあとはスクリプトを一覧から外してもフィルターは残ります。',
+    lua: {
+      prefix: '整卍',
+      fileComment: '音造 整卍（OBSマイク音声アナライザー）で作ったOBS用スクリプト',
+      usageComment: '使い方: OBSの「ツール」メニューの「スクリプト」を開き、「＋」でこのファイルを選ぶ',
+      ui: {
+        description: '<b>音造 整卍の推奨フィルター設定</b><br>分析結果の値を、マイクのフィルターとして追加します。<br>1. 「適用先」でマイクの音声ソースを選ぶ<br>2. 「フィルターを追加する」を押す<br>追加したフィルターには、名前の先頭に「整卍」が付きます。同じ種類のフィルターをすでに入れている場合は、古いほうを外してください。',
+        target: '適用先（マイクの音声ソース）',
+        choose: '（選んでください）',
+        use_eq: '3バンドイコライザーを追加する（TDR Novaを使う場合は外す）',
+        use_expander: 'エキスパンダーを追加する（任意）',
+        apply: 'フィルターを追加する',
+        remove: '追加したフィルターを外す',
+        msg_no_target: '先に「適用先」を選んでください。',
+        msg_not_found: '選んだ音声ソースが見つかりません。「適用先」を選び直してください。',
+        msg_applied: '「%s」にフィルターを%d個追加しました。',
+        msg_removed: '「%s」からフィルターを%d個外しました。'
+      }
+    }
+  },
+  en: {
+    heading: 'Import into OBS',
+    desc: 'Download an OBS script file (.lua) that contains these results. Load it in OBS and click the button to add the filters to your microphone in the order shown above.',
+    btn: 'Download OBS script (.lua)',
+    steps: [
+      'In OBS, open "Scripts" from the "Tools" menu, click "+" at the bottom left, and choose the downloaded file.',
+      'Under "Apply to" on the right, choose your microphone source.',
+      'Click "Add filters". Open "Filters" on your microphone to check what was added.'
+    ],
+    note: 'TDR Nova settings are not included in this file. If you use TDR Nova, untick "Add the 3-Band Equalizer" in the script before adding the filters, then add TDR Nova yourself and move it above "6. Gain". If you already use a filter of the same kind, remove the old one. The filters stay even if you remove the script from the list afterwards.',
+    lua: {
+      prefix: 'Totonoi',
+      fileComment: 'OBS script made with OBS Mic Audio Analyzer "Otozukuri Totonoimanji"',
+      usageComment: 'Usage: in OBS, open "Scripts" from the "Tools" menu and choose this file with "+"',
+      ui: {
+        description: '<b>Recommended filters from Otozukuri Totonoimanji</b><br>Adds the analyzed values to your microphone as audio filters.<br>1. Choose your microphone source under "Apply to".<br>2. Click "Add filters".<br>Filters added by this script start with "Totonoi". If you already use a filter of the same kind, remove the old one.',
+        target: 'Apply to (microphone source)',
+        choose: '(Select a source)',
+        use_eq: 'Add the 3-Band Equalizer (untick if you use TDR Nova)',
+        use_expander: 'Add the Expander (optional)',
+        apply: 'Add filters',
+        remove: 'Remove the added filters',
+        msg_no_target: 'Choose a source under "Apply to" first.',
+        msg_not_found: 'The selected source was not found. Choose it again under "Apply to".',
+        msg_applied: '"%s": added %d filters.',
+        msg_removed: '"%s": removed %d filters.'
+      }
+    }
+  }
+};
+
+// OBSのフィルターIDと設定キー（OBS Studio 33.0.3 の plugins/obs-filters で確認）。
+// 値は buildFilters の表と同じにする。表の固定値を変えたら、ここも合わせる。
+// no は表の番号。5（TDR Nova）はVSTプラグインなので、このファイルには入れない。
+function buildObsFilterList(d) {
+  return [
+    { no: 1, id: 'noise_suppress_filter', label: { ja: 'ノイズ抑制', en: 'Noise Suppression' },
+      str: { method: 'rnnoise' } },
+    { no: 2, id: 'noise_gate_filter', label: { ja: 'ノイズゲート', en: 'Noise Gate' },
+      num: { close_threshold: d.gateClose, open_threshold: d.gateOpen },
+      int: { attack_time: 25, hold_time: 200, release_time: 150 } },
+    { no: 3, id: 'expander_filter', option: 'use_expander', label: { ja: 'エキスパンダー', en: 'Expander' },
+      str: { presets: 'expander', detector: 'RMS' },
+      num: { ratio: 2.0, threshold: d.expanderThresh, output_gain: 0.0 },
+      int: { attack_time: 10, release_time: 100 } },
+    { no: 4, id: 'basic_eq_filter', option: 'use_eq', label: { ja: '3バンドイコライザー', en: '3-Band Equalizer' },
+      num: { low: d.eqLow, mid: d.eqMid, high: d.eqHigh } },
+    { no: 6, id: 'gain_filter', label: { ja: 'ゲイン', en: 'Gain' },
+      num: { db: d.gainDb } },
+    { no: 7, id: 'compressor_filter', label: { ja: 'コンプレッサー', en: 'Compressor' },
+      str: { sidechain_source: 'none' },
+      num: { ratio: d.compRatio, threshold: d.compThreshold, output_gain: d.makeupGain },
+      int: { attack_time: 6, release_time: 60 } },
+    { no: 8, id: 'limiter_filter', label: { ja: 'リミッター', en: 'Limiter' },
+      num: { threshold: -2.0 },
+      int: { release_time: 60 } }
+  ];
+}
+
+const luaStr = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n') + '"';
+const luaNum = (v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(1) : '0.0');
+const luaInt = (v) => String(Math.round(Number(v)) || 0);
+const luaTable = (obj, fmt) => '{ ' + Object.entries(obj).map(([k, v]) => `${k} = ${fmt(v)}`).join(', ') + ' }';
+
+// OBSの中で動く部分。値に左右されないので、そのまま書き出す。
+const OBS_LUA_RUNTIME = String.raw`
+local target_name = ""
+local use = { use_eq = true, use_expander = false }
+
+local function read_settings(settings)
+  if settings == nil then return end
+  target_name = obs.obs_data_get_string(settings, "target")
+  use.use_eq = obs.obs_data_get_bool(settings, "use_eq")
+  use.use_expander = obs.obs_data_get_bool(settings, "use_expander")
+end
+
+-- ノイズ抑制のようにバージョンが分かれているフィルターは、新しいバージョンのIDで作る
+local function latest_id(id)
+  if obs.obs_get_latest_input_type_id ~= nil then
+    local latest = obs.obs_get_latest_input_type_id(id)
+    if latest ~= nil then return latest end
+  end
+  return id
+end
+
+-- このスクリプトが追加したフィルターを、名前で探して外す
+local function remove_added(source)
+  local count = 0
+  for _, f in ipairs(FILTERS) do
+    for _, name in ipairs(f.names) do
+      local old = obs.obs_source_get_filter_by_name(source, name)
+      if old ~= nil then
+        obs.obs_source_filter_remove(source, old)
+        obs.obs_source_release(old)
+        count = count + 1
+      end
+    end
+  end
+  return count
+end
+
+-- FILTERS の並びのまま追加する。追加した順がOBSで処理される順になる
+local function add_filters(source)
+  local count = 0
+  for _, f in ipairs(FILTERS) do
+    if f.option == nil or use[f.option] then
+      local s = obs.obs_data_create()
+      for k, v in pairs(f.str or {}) do obs.obs_data_set_string(s, k, v) end
+      for k, v in pairs(f.num or {}) do obs.obs_data_set_double(s, k, v) end
+      for k, v in pairs(f.int or {}) do obs.obs_data_set_int(s, k, v) end
+      local filter = obs.obs_source_create_private(latest_id(f.id), f.names[1], s)
+      obs.obs_data_release(s)
+      if filter ~= nil then
+        obs.obs_source_filter_add(source, filter)
+        obs.obs_source_release(filter)
+        count = count + 1
+      end
+    end
+  end
+  return count
+end
+
+local function show_status(props, text)
+  local p = obs.obs_properties_get(props, "status")
+  if p ~= nil then
+    obs.obs_property_set_description(p, text)
+    obs.obs_property_set_visible(p, true)
+  end
+  obs.script_log(obs.LOG_INFO, text)
+end
+
+local function with_target(props, action)
+  if target_name == nil or target_name == "" then
+    show_status(props, TEXT.msg_no_target)
+    return true
+  end
+  local source = obs.obs_get_source_by_name(target_name)
+  if source == nil then
+    show_status(props, TEXT.msg_not_found)
+    return true
+  end
+  local text = action(source)
+  obs.obs_source_release(source)
+  if obs.obs_frontend_save ~= nil then obs.obs_frontend_save() end
+  show_status(props, text)
+  return true
+end
+
+function on_apply_clicked(props, prop)
+  return with_target(props, function(source)
+    remove_added(source)
+    return string.format(TEXT.msg_applied, target_name, add_filters(source))
+  end)
+end
+
+function on_remove_clicked(props, prop)
+  return with_target(props, function(source)
+    return string.format(TEXT.msg_removed, target_name, remove_added(source))
+  end)
+end
+
+function script_description()
+  return TEXT.description
+end
+
+function script_defaults(settings)
+  obs.obs_data_set_default_bool(settings, "use_eq", true)
+  obs.obs_data_set_default_bool(settings, "use_expander", false)
+end
+
+function script_load(settings)
+  read_settings(settings)
+end
+
+function script_update(settings)
+  read_settings(settings)
+end
+
+function script_properties()
+  local props = obs.obs_properties_create()
+  local list = obs.obs_properties_add_list(props, "target", TEXT.target,
+    obs.OBS_COMBO_TYPE_LIST, obs.OBS_COMBO_FORMAT_STRING)
+  obs.obs_property_list_add_string(list, TEXT.choose, "")
+
+  -- 音声を出すソースを並べる。マイクの入力（〜_input_capture）を先に出す
+  local mics, others = {}, {}
+  local sources = obs.obs_enum_sources()
+  if sources ~= nil then
+    for _, source in ipairs(sources) do
+      local flags = obs.obs_source_get_output_flags(source)
+      if math.floor(flags / obs.OBS_SOURCE_AUDIO) % 2 == 1 then
+        local name = obs.obs_source_get_name(source)
+        local id = obs.obs_source_get_unversioned_id(source) or ""
+        if string.find(id, "input_capture", 1, true) then
+          mics[#mics + 1] = name
+        else
+          others[#others + 1] = name
+        end
+      end
+    end
+    obs.source_list_release(sources)
+  end
+  table.sort(mics)
+  table.sort(others)
+  for _, name in ipairs(mics) do obs.obs_property_list_add_string(list, name, name) end
+  for _, name in ipairs(others) do obs.obs_property_list_add_string(list, name, name) end
+
+  obs.obs_properties_add_bool(props, "use_eq", TEXT.use_eq)
+  obs.obs_properties_add_bool(props, "use_expander", TEXT.use_expander)
+  obs.obs_properties_add_button(props, "apply", TEXT.apply, on_apply_clicked)
+  obs.obs_properties_add_button(props, "remove", TEXT.remove, on_remove_clicked)
+  if obs.OBS_TEXT_INFO ~= nil then
+    local status = obs.obs_properties_add_text(props, "status", "", obs.OBS_TEXT_INFO)
+    obs.obs_property_set_visible(status, false)
+  end
+  return props
+end
+`;
+
+function buildObsLua(d, lang) {
+  const langs = Object.keys(OBS_EXPORT_TEXT);
+  const t = OBS_EXPORT_TEXT[lang].lua;
+  const nameOf = (f, l) => `${OBS_EXPORT_TEXT[l].lua.prefix} ${f.no}. ${f.label[l]}`;
+
+  const filters = buildObsFilterList(d).map((f) => {
+    // names の1つ目が付ける名前。残りは、別の言語で追加したものを外すために持つ
+    const names = [nameOf(f, lang), ...langs.filter((l) => l !== lang).map((l) => nameOf(f, l))];
+    const parts = [`id = ${luaStr(f.id)}`, `names = { ${names.map(luaStr).join(', ')} }`];
+    if (f.option) parts.push(`option = ${luaStr(f.option)}`);
+    if (f.str) parts.push(`str = ${luaTable(f.str, luaStr)}`);
+    if (f.num) parts.push(`num = ${luaTable(f.num, luaNum)}`);
+    if (f.int) parts.push(`int = ${luaTable(f.int, luaInt)}`);
+    return `  { ${parts.join(',\n    ')} }`;
+  });
+
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  return [
+    `-- ${t.fileComment}`,
+    `-- ${t.usageComment}`,
+    `-- ${stamp}`,
+    '',
+    'obs = obslua',
+    '',
+    'local TEXT = {',
+    ...Object.entries(t.ui).map(([k, v]) => `  ${k} = ${luaStr(v)},`),
+    '}',
+    '',
+    'local FILTERS = {',
+    filters.join(',\n'),
+    '}',
+    OBS_LUA_RUNTIME
+  ].join('\n');
+}
+
+function downloadObsLua() {
+  if (!lastAnalysis) return;
+  const blob = new Blob([buildObsLua(lastAnalysis, currentLang)], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'otozukuri-obs-filters.lua';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderObsExportTexts() {
+  const t = OBS_EXPORT_TEXT[currentLang];
+  document.getElementById('exportHeading').textContent = t.heading;
+  document.getElementById('exportDesc').textContent = t.desc;
+  document.getElementById('exportLuaBtn').textContent = t.btn;
+  document.getElementById('exportSteps').innerHTML = t.steps.map((s) => `<li>${s}</li>`).join('');
+  document.getElementById('exportNote').textContent = t.note;
+}
+
+document.getElementById('exportLuaBtn').addEventListener('click', downloadObsLua);
+renderObsExportTexts();
 </script>
 </body>
 </html>
