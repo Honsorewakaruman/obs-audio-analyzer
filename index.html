@@ -799,7 +799,7 @@ const OBS_EXPORT_TEXT = {
       '右側の「適用先」で、マイクの音声ソースを選びます。',
       '「フィルターを追加する」を押します。追加された内容はマイクの「フィルタ」画面で確認できます。'
     ],
-    note: 'TDR Novaの設定はこのファイルに入りません。TDR Novaを使う場合は、スクリプトの「3バンドイコライザーを追加する」のチェックを外してから追加し、TDR Novaは手で追加して「6. ゲイン」の上へ移動してください。同じ種類のフィルターをすでに入れている場合は、古いほうを外してください。追加したあとはスクリプトを一覧から外してもフィルターは残ります。',
+    note: 'TDR Novaを使う場合は、VST2版のTDR Novaをインストールし、スクリプトの「TDR Novaを使う」にチェックを入れてから追加してください。3バンドイコライザーの代わりに、上の表の値を入れたTDR Novaが追加されます。同じ種類のフィルターをすでに入れている場合は、古いほうを外してください。追加したあとはスクリプトを一覧から外してもフィルターは残ります。',
     lua: {
       prefix: '整卍',
       fileComment: '音造 整卍（OBSマイク音声アナライザー）で作ったOBS用スクリプト',
@@ -808,12 +808,14 @@ const OBS_EXPORT_TEXT = {
         description: '<b>音造 整卍の推奨フィルター設定</b><br>分析結果の値を、マイクのフィルターとして追加します。<br>1. 「適用先」でマイクの音声ソースを選ぶ<br>2. 「フィルターを追加する」を押す<br>追加したフィルターには、名前の先頭に「整卍」が付きます。同じ種類のフィルターをすでに入れている場合は、古いほうを外してください。',
         target: '適用先（マイクの音声ソース）',
         choose: '（選んでください）',
-        use_eq: '3バンドイコライザーを追加する（TDR Novaを使う場合は外す）',
+        use_eq: '3バンドイコライザーを追加する',
+        use_nova: 'TDR Novaを使う（3バンドイコライザーの代わりに追加。インストールが必要）',
         use_expander: 'エキスパンダーを追加する（任意）',
         apply: 'フィルターを追加する',
         remove: '追加したフィルターを外す',
         msg_no_target: '先に「適用先」を選んでください。',
         msg_not_found: '選んだ音声ソースが見つかりません。「適用先」を選び直してください。',
+        msg_vst_missing: 'TDR Novaを読み込めなかったので、フィルターは変更していません。VST2版のTDR Novaをインストールしてからもう一度押すか、「TDR Novaを使う」のチェックを外してください。',
         msg_applied: '「%s」にフィルターを%d個追加しました。',
         msg_removed: '「%s」からフィルターを%d個外しました。'
       }
@@ -828,7 +830,7 @@ const OBS_EXPORT_TEXT = {
       'Under "Apply to" on the right, choose your microphone source.',
       'Click "Add filters". Open "Filters" on your microphone to check what was added.'
     ],
-    note: 'TDR Nova settings are not included in this file. If you use TDR Nova, untick "Add the 3-Band Equalizer" in the script before adding the filters, then add TDR Nova yourself and move it above "6. Gain". If you already use a filter of the same kind, remove the old one. The filters stay even if you remove the script from the list afterwards.',
+    note: 'To use TDR Nova, install its VST2 version and tick "Use TDR Nova" in the script before adding the filters. TDR Nova is then added with the values shown above, in place of the 3-Band Equalizer. If you already use a filter of the same kind, remove the old one. The filters stay even if you remove the script from the list afterwards.',
     lua: {
       prefix: 'Totonoi',
       fileComment: 'OBS script made with OBS Mic Audio Analyzer "Otozukuri Totonoimanji"',
@@ -837,12 +839,14 @@ const OBS_EXPORT_TEXT = {
         description: '<b>Recommended filters from Otozukuri Totonoimanji</b><br>Adds the analyzed values to your microphone as audio filters.<br>1. Choose your microphone source under "Apply to".<br>2. Click "Add filters".<br>Filters added by this script start with "Totonoi". If you already use a filter of the same kind, remove the old one.',
         target: 'Apply to (microphone source)',
         choose: '(Select a source)',
-        use_eq: 'Add the 3-Band Equalizer (untick if you use TDR Nova)',
+        use_eq: 'Add the 3-Band Equalizer',
+        use_nova: 'Use TDR Nova (replaces the 3-Band Equalizer; must be installed)',
         use_expander: 'Add the Expander (optional)',
         apply: 'Add filters',
         remove: 'Remove the added filters',
         msg_no_target: 'Choose a source under "Apply to" first.',
         msg_not_found: 'The selected source was not found. Choose it again under "Apply to".',
+        msg_vst_missing: 'TDR Nova could not be loaded, so no filters were changed. Install the VST2 version of TDR Nova and try again, or untick "Use TDR Nova".',
         msg_applied: '"%s": added %d filters.',
         msg_removed: '"%s": removed %d filters.'
       }
@@ -850,9 +854,43 @@ const OBS_EXPORT_TEXT = {
   }
 };
 
+// TDR Nova の設定データ（TDR Nova 2.2.3 で確認）。OBSはVSTの設定をBase64で保存する。
+// 中身は「VC2!」、XMLの長さ（4バイト）、XML、終端の0。
+// 書いていない項目には新しく追加したときと違う値が入るので、全部の項目を書く。
+function buildNovaChunk(d) {
+  const db = (v) => Number(v).toFixed(1);
+  const band = (n, v) => {
+    const p = { Selected: 'Off', Active: 'On', Gain: '0.0', Q: '0.60', Freq: '6000', Type: 'Bell',
+      DynActive: 'Off', DynThreshold: '0.0', DynRatio: '2.0', DynSplit: 'On', DynAttack: '5.0', DynRelease: '160', ...v };
+    return Object.entries(p).map(([k, x]) => [`band${k}_${n}`, x]);
+  };
+  const params = [
+    // 表の「5. TDR Nova」と同じ値。Band 4 はゲイン 0 dB のままにして使わない
+    ...band(1, { Freq: '200', Q: '1.40', Gain: db(d.eqLow), DynAttack: '20', DynRelease: '200' }),
+    ...band(2, { Freq: '1500', Q: '1.20', Gain: db(d.eqMid), DynAttack: '10', DynRelease: '180' }),
+    ...band(3, { Freq: '6500', Q: '2.00', Gain: db(d.eqHigh),
+      DynActive: 'On', DynThreshold: db(d.dynThresh), DynRatio: '3.0', DynAttack: '5.0', DynRelease: '60' }),
+    ...band(4, { Type: 'High S', DynAttack: '4.0', DynRelease: '23' }),
+    ['hpSelected_master', 'Off'], ['hpActive_master', 'On'], ['hpFreq_master', '80'], ['hpType_master', '24dB/oct'],
+    ['gain_master', '0.0'],
+    // ここから下は TDR Nova を新しく追加したときの値
+    ['lpSelected_master', 'Off'], ['lpActive_master', 'Off'], ['lpFreq_master', '30000'], ['lpType_master', '24dB/oct'],
+    ['bandGain_wide', '0.0'], ['bandDynActive_wide', 'Off'], ['bandDynThreshold_wide', '0.0'],
+    ['bandDynRatio_wide', '1.5'], ['bandDynAttack_wide', '8.0'], ['bandDynRelease_wide', '200'],
+    ['bypass_master', 'Off'], ['delta_master', 'Off'], ['dryMix_master', '0.0'], ['eqAutoGainParam', 'On'],
+    ['qualityParam', 'Precise-'], ['channelsParam', 'Stereo'], ['analyzerModeParam', 'Analyzer: In'],
+    ['displayEqRangeParam', '-/+ 12 dB'], ['displayFFTRangeParam', '48 dB'], ['sidechainModeParam', 'Int SC'],
+    ['analyzerSpeedParam', 'Normal'], ['solo', 'Off']
+  ];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?> <TDRNova ${params.map(([k, v]) => `${k}="${v}"`).join(' ')}/>`;
+  const size = [0, 8, 16, 24].map((s) => String.fromCharCode((xml.length >> s) & 255)).join('');
+  return btoa(`VC2!${size}${xml}\0`);
+}
+
 // OBSのフィルターIDと設定キー（OBS Studio 33.0.3 の plugins/obs-filters で確認）。
 // 値は buildFilters の表と同じにする。表の固定値を変えたら、ここも合わせる。
-// no は表の番号。5（TDR Nova）はVSTプラグインなので、このファイルには入れない。
+// no は表の番号。option はチェックを入れたときだけ、unless はチェックを外しているときだけ追加する。
+// vst はOBSのVST 2.xプラグインの一覧で探す名前。
 function buildObsFilterList(d) {
   return [
     { no: 1, id: 'noise_suppress_filter', label: { ja: 'ノイズ抑制', en: 'Noise Suppression' },
@@ -864,8 +902,10 @@ function buildObsFilterList(d) {
       str: { presets: 'expander', detector: 'RMS' },
       num: { ratio: 2.0, threshold: d.expanderThresh, output_gain: 0.0 },
       int: { attack_time: 10, release_time: 100 } },
-    { no: 4, id: 'basic_eq_filter', option: 'use_eq', label: { ja: '3バンドイコライザー', en: '3-Band Equalizer' },
+    { no: 4, id: 'basic_eq_filter', option: 'use_eq', unless: 'use_nova', label: { ja: '3バンドイコライザー', en: '3-Band Equalizer' },
       num: { low: d.eqLow, mid: d.eqMid, high: d.eqHigh } },
+    { no: 5, id: 'vst_filter', option: 'use_nova', vst: 'TDR Nova', label: { ja: 'TDR Nova', en: 'TDR Nova' },
+      str: { chunk_data: buildNovaChunk(d) } },
     { no: 6, id: 'gain_filter', label: { ja: 'ゲイン', en: 'Gain' },
       num: { db: d.gainDb } },
     { no: 7, id: 'compressor_filter', label: { ja: 'コンプレッサー', en: 'Compressor' },
@@ -886,12 +926,13 @@ const luaTable = (obj, fmt) => '{ ' + Object.entries(obj).map(([k, v]) => `${k} 
 // OBSの中で動く部分。値に左右されないので、そのまま書き出す。
 const OBS_LUA_RUNTIME = String.raw`
 local target_name = ""
-local use = { use_eq = true, use_expander = false }
+local use = { use_eq = true, use_nova = false, use_expander = false }
 
 local function read_settings(settings)
   if settings == nil then return end
   target_name = obs.obs_data_get_string(settings, "target")
   use.use_eq = obs.obs_data_get_bool(settings, "use_eq")
+  use.use_nova = obs.obs_data_get_bool(settings, "use_nova")
   use.use_expander = obs.obs_data_get_bool(settings, "use_expander")
 end
 
@@ -920,25 +961,79 @@ local function remove_added(source)
   return count
 end
 
--- FILTERS の並びのまま追加する。追加した順がOBSで処理される順になる
-local function add_filters(source)
-  local count = 0
-  for _, f in ipairs(FILTERS) do
-    if f.option == nil or use[f.option] then
-      local s = obs.obs_data_create()
-      for k, v in pairs(f.str or {}) do obs.obs_data_set_string(s, k, v) end
-      for k, v in pairs(f.num or {}) do obs.obs_data_set_double(s, k, v) end
-      for k, v in pairs(f.int or {}) do obs.obs_data_set_int(s, k, v) end
-      local filter = obs.obs_source_create_private(latest_id(f.id), f.names[1], s)
-      obs.obs_data_release(s)
-      if filter ~= nil then
-        obs.obs_source_filter_add(source, filter)
-        obs.obs_source_release(filter)
-        count = count + 1
+local function create_filter(f, plugin_path)
+  local s = obs.obs_data_create()
+  for k, v in pairs(f.str or {}) do obs.obs_data_set_string(s, k, v) end
+  for k, v in pairs(f.num or {}) do obs.obs_data_set_double(s, k, v) end
+  for k, v in pairs(f.int or {}) do obs.obs_data_set_int(s, k, v) end
+  if plugin_path ~= nil then obs.obs_data_set_string(s, "plugin_path", plugin_path) end
+  local filter = obs.obs_source_create_private(latest_id(f.id), f.names[1], s)
+  obs.obs_data_release(s)
+  return filter
+end
+
+-- OBSのVST 2.xプラグインの一覧から、名前が同じものの場所を集める
+local function find_vst_paths(name)
+  local paths = {}
+  local props = obs.obs_get_source_properties("vst_filter")
+  if props == nil then return paths end
+  local list = obs.obs_properties_get(props, "plugin_path")
+  if list ~= nil then
+    for i = 0, obs.obs_property_list_item_count(list) - 1 do
+      if obs.obs_property_list_item_name(list, i) == name then
+        paths[#paths + 1] = obs.obs_property_list_item_string(list, i)
       end
     end
   end
-  return count
+  obs.obs_properties_destroy(props)
+  return paths
+end
+
+-- 読み込めなかったVSTは、保存させると設定データが空になる
+local function vst_loaded(filter)
+  obs.obs_source_save(filter)
+  local s = obs.obs_source_get_settings(filter)
+  local chunk = obs.obs_data_get_string(s, "chunk_data")
+  obs.obs_data_release(s)
+  return chunk ~= nil and chunk ~= ""
+end
+
+local function create_vst_filter(f)
+  for _, path in ipairs(find_vst_paths(f.vst)) do
+    local filter = create_filter(f, path)
+    if filter ~= nil then
+      if vst_loaded(filter) then return filter end
+      obs.obs_source_release(filter)
+    end
+  end
+  return nil
+end
+
+local function is_wanted(f)
+  if f.option ~= nil and not use[f.option] then return false end
+  if f.unless ~= nil and use[f.unless] then return false end
+  return true
+end
+
+-- 追加するフィルターを FILTERS の並びで作る。VSTを読み込めなければ nil を返す
+local function create_filters()
+  local created = {}
+  for _, f in ipairs(FILTERS) do
+    if is_wanted(f) then
+      local filter
+      if f.vst ~= nil then
+        filter = create_vst_filter(f)
+        if filter == nil then
+          for _, c in ipairs(created) do obs.obs_source_release(c) end
+          return nil
+        end
+      else
+        filter = create_filter(f)
+      end
+      if filter ~= nil then created[#created + 1] = filter end
+    end
+  end
+  return created
 end
 
 local function show_status(props, text)
@@ -969,8 +1064,15 @@ end
 
 function on_apply_clicked(props, prop)
   return with_target(props, function(source)
+    local created = create_filters()
+    if created == nil then return TEXT.msg_vst_missing end
     remove_added(source)
-    return string.format(TEXT.msg_applied, target_name, add_filters(source))
+    -- 追加した順がOBSで処理される順になる
+    for _, filter in ipairs(created) do
+      obs.obs_source_filter_add(source, filter)
+      obs.obs_source_release(filter)
+    end
+    return string.format(TEXT.msg_applied, target_name, #created)
   end)
 end
 
@@ -986,6 +1088,7 @@ end
 
 function script_defaults(settings)
   obs.obs_data_set_default_bool(settings, "use_eq", true)
+  obs.obs_data_set_default_bool(settings, "use_nova", false)
   obs.obs_data_set_default_bool(settings, "use_expander", false)
 end
 
@@ -1027,6 +1130,7 @@ function script_properties()
   for _, name in ipairs(others) do obs.obs_property_list_add_string(list, name, name) end
 
   obs.obs_properties_add_bool(props, "use_eq", TEXT.use_eq)
+  obs.obs_properties_add_bool(props, "use_nova", TEXT.use_nova)
   obs.obs_properties_add_bool(props, "use_expander", TEXT.use_expander)
   obs.obs_properties_add_button(props, "apply", TEXT.apply, on_apply_clicked)
   obs.obs_properties_add_button(props, "remove", TEXT.remove, on_remove_clicked)
@@ -1048,6 +1152,8 @@ function buildObsLua(d, lang) {
     const names = [nameOf(f, lang), ...langs.filter((l) => l !== lang).map((l) => nameOf(f, l))];
     const parts = [`id = ${luaStr(f.id)}`, `names = { ${names.map(luaStr).join(', ')} }`];
     if (f.option) parts.push(`option = ${luaStr(f.option)}`);
+    if (f.unless) parts.push(`unless = ${luaStr(f.unless)}`);
+    if (f.vst) parts.push(`vst = ${luaStr(f.vst)}`);
     if (f.str) parts.push(`str = ${luaTable(f.str, luaStr)}`);
     if (f.num) parts.push(`num = ${luaTable(f.num, luaNum)}`);
     if (f.int) parts.push(`int = ${luaTable(f.int, luaInt)}`);
