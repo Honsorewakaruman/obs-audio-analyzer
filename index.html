@@ -189,6 +189,15 @@
   .export-steps { margin: 14px 0 0; padding-left: 1.4em; font-size: 0.9rem; }
   .export-steps li { margin-bottom: 4px; }
   .export-note { font-size: 0.82rem; color: var(--muted); margin: 10px 0 0; }
+  .meter-guide { font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+  .diagnosis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+  .diagnosis-item { background: #17171e; border: 1px solid #2e2e38; border-radius: 8px; padding: 12px; }
+  .diagnosis-item .label { font-size: 0.78rem; color: var(--muted); }
+  .diagnosis-item .value { font-size: 1.25rem; font-weight: bold; margin: 2px 0; }
+  .diagnosis-item .note { font-size: 0.78rem; color: var(--muted); }
+  .diagnosis-advice { margin: 8px 0 0; padding-left: 1.2em; font-size: 0.9rem; }
+  .diagnosis-advice li { margin-bottom: 4px; }
+  .status-good { color: var(--ok); } .status-warn { color: var(--warn); } .status-danger { color: var(--danger); }
 </style>
 </head>
 <body>
@@ -218,6 +227,7 @@
     <div class="meter-labels">
       <span>-60 dB</span><span>-40 dB</span><span>-20 dB</span><span>-10 dB</span><span>0 dB</span>
     </div>
+    <p class="meter-guide" id="meterGuide">目安：普通の声のピークは -18〜-12 dB、大きな声でも -12〜-6 dB 程度。大きな声で -3 dB を超える場合は、マイク／オーディオインターフェースのゲインを下げてください。声が小さい場合でも、無理にゲインを上げる前に、まずマイクとの距離と向きを確認してください。</p>
   </div>
 
   <div class="card">
@@ -247,6 +257,11 @@
 
   <div id="resultArea" style="display:none;">
     <div class="card">
+      <h2 id="diagnosisHeading">ゲイン・最終音量の診断</h2>
+      <div id="diagnosisOutput"></div>
+    </div>
+
+    <div class="card">
       <h2 id="resultHeading">推奨フィルター設定一覧</h2>
       <div class="notice" id="orderNotice">
         <strong>重要（適用順序）：</strong>OBSの音声フィルターは上から順に処理されます。必ず以下の表示順（ノイズ処理 → EQ → ゲイン → コンプレッサー → リミッター）でOBSに追加し、上から順に設定してください。
@@ -270,6 +285,22 @@
       <button type="button" class="action-btn" id="exportLuaBtn" style="width:auto; padding:10px 20px;">OBS用スクリプト（.lua）をダウンロード</button>
       <ol class="export-steps" id="exportSteps"></ol>
       <p class="export-note" id="exportNote"></p>
+    </div>
+    <div class="card">
+      <h2 id="reanalysisHeading">設定後の再分析</h2>
+      <p style="font-size:0.9rem; margin-top:0;" id="reanalysisDesc">
+        OBSへフィルターを設定したあと、マイク音声だけが入る状態で20〜30秒ほど録画してください。
+        普通の声を中心に、最後に大きな声も少し入れると確認しやすくなります。
+        ゲーム音やBGMが混ざると最終音量を正しく測れないため、マイクだけのシーンか、マイク音声だけのトラックで録画してください。
+      </p>
+      <ol class="export-steps">
+        <li id="reanalysisStep1">OBSの音声ミキサーで、マイクのフェーダーが0.0 dBになっていることを確認する</li>
+        <li id="reanalysisStep2">マイク音声だけで20〜30秒録画する（普通の声＋大きな声）</li>
+        <li id="reanalysisStep3">録画ファイル（MP4など）または音声ファイル（WAV／MP3など）を下から読み込む</li>
+      </ol>
+      <input type="file" id="reanalysisFile" accept="audio/*,video/mp4,video/quicktime,.mkv,.mov,.mp4,.wav,.mp3,.m4a,.aac,.ogg,.flac" style="margin-top:10px;">
+      <div id="reanalysisOutput"></div>
+      <p class="export-note" id="reanalysisNote">ファイルはブラウザ内のみで処理され、外部送信されません。</p>
     </div>
   </div>
 </div>
@@ -303,6 +334,12 @@ const I18N = {
     chartTitle: '周波数バランスとEQ補正カーブ（② 普通の話し声ベース）',
     legendVoice: '録音した声の周波数バランス（目安）',
     legendCurve: '推奨EQ補正カーブ（HPF + Band 1〜3）',
+    meterGuide: '目安：普通の声のピークは -18〜-12 dB、大きな声でも -12〜-3 dB 程度。大きな声で -3 dB を超える場合は、マイク／オーディオインターフェースのゲインを下げてください。声が小さい場合でも、無理にゲインを上げる前に、まずマイクとの距離と向きを確認してください。',
+    diagnosisHeading: 'ゲイン・最終音量の診断',
+    reanalysisHeading: '設定後の再分析',
+    reanalysisDesc: 'OBSへフィルターを設定したあと、マイク音声だけが入る状態で20〜30秒ほど録画してください。普通の声を中心に、最後に大きな声も少し入れると確認しやすくなります。ゲーム音やBGMが混ざると最終音量を正しく測れないため、マイクだけのシーンか、マイク音声だけのトラックで録画してください。',
+    reanalysisSteps: ['OBSの音声ミキサーで、マイクのフェーダーが0.0 dBになっていることを確認する', 'マイク音声だけで20〜30秒録画する（普通の声＋大きな声）', '録画ファイル（MP4など）または音声ファイル（WAV／MP3など）を下から読み込む'],
+    reanalysisNote: 'ファイルはブラウザ内のみで処理され、外部送信されません。',
     buildFilters: (d) => [
       {
         name: '1. ノイズ抑制（OBS標準）',
@@ -382,7 +419,7 @@ const I18N = {
         name: '8. リミッター（OBS標準）',
         tag: 'ピーク保護',
         rows: [
-          ['閾値', '-2.0 dB'],
+          ['閾値', '-3.0 dB'],
           ['リリースタイム', '60 ms']
         ]
       }
@@ -411,6 +448,12 @@ const I18N = {
     chartTitle: 'Frequency Balance & EQ Curve (Based on Step 2: Normal Voice)',
     legendVoice: 'Recorded Voice Spectrum (Approx.)',
     legendCurve: 'Recommended EQ Curve (HPF + Bands 1–3)',
+    meterGuide: 'Guide: normal speech peaks around -18 to -12 dB, and loud voice around -12 to -3 dB. If your loud voice exceeds -3 dB, lower the mic/interface gain. If your voice is quiet, check mic distance and angle before raising gain.',
+    diagnosisHeading: 'Gain & Final Loudness Diagnosis',
+    reanalysisHeading: 'Re-analysis After Applying Settings',
+    reanalysisDesc: 'After applying the filters in OBS, record 20-30 seconds with only your microphone audio. Speak normally for most of it, with a short loud voice near the end. Game audio or BGM will skew the loudness measurement, so use a mic-only scene or a mic-only audio track.',
+    reanalysisSteps: ['In the OBS audio mixer, confirm the mic fader is at 0.0 dB', 'Record 20-30 seconds of mic audio only (normal voice + loud voice)', 'Load the recording file (MP4, etc.) or audio file (WAV/MP3, etc.) below'],
+    reanalysisNote: 'The file is processed only in your browser and is never uploaded.',
     buildFilters: (d) => [
       {
         name: '1. Noise Suppression (OBS Built-in)',
@@ -490,7 +533,7 @@ const I18N = {
         name: '8. Limiter (OBS Built-in)',
         tag: 'Peak Guard',
         rows: [
-          ['Threshold', '-2.0 dB'],
+          ['Threshold', '-3.0 dB'],
           ['Release Time', '60 ms']
         ]
       }
@@ -508,6 +551,14 @@ function setLang(lang) {
   document.getElementById('descText').innerHTML = t.desc;
   document.getElementById('subMeta').textContent = t.subMeta;
   document.getElementById('meterHeading').textContent = t.meterHeading;
+  document.getElementById('meterGuide').textContent = t.meterGuide;
+  document.getElementById('diagnosisHeading').textContent = t.diagnosisHeading;
+  document.getElementById('reanalysisHeading').textContent = t.reanalysisHeading;
+  document.getElementById('reanalysisDesc').textContent = t.reanalysisDesc;
+  document.getElementById('reanalysisStep1').textContent = t.reanalysisSteps[0];
+  document.getElementById('reanalysisStep2').textContent = t.reanalysisSteps[1];
+  document.getElementById('reanalysisStep3').textContent = t.reanalysisSteps[2];
+  document.getElementById('reanalysisNote').textContent = t.reanalysisNote;
   document.getElementById('initBtn').textContent = micInitialized ? t.initBtnDone : t.initBtn;
   document.getElementById('recHeading').textContent = t.recHeading;
   document.getElementById('analyzeBtn').textContent = t.analyzeBtn;
@@ -539,7 +590,11 @@ function setLang(lang) {
   document.getElementById('langEn').classList.toggle('active', lang === 'en');
 
   if (lastAnalysis) {
+    renderDiagnosis(lastAnalysis);
     renderFilters(lastAnalysis);
+  }
+  if (typeof lastReanalysis !== 'undefined' && lastReanalysis) {
+    renderReanalysis(lastReanalysis);
   }
   renderObsExportTexts();
 }
@@ -641,6 +696,8 @@ function startStopRecord(step) {
       rmsDb: clamp(toDb(avgRms), -90, 0),
       avgPeakDb: clamp(toDb(avgPeak), -90, 0),
       maxPeakDb: clamp(toDb(maxPeak), -90, 0),
+      frameRmsDb: sampleRms.map(v => clamp(toDb(v), -90, 0)),
+      framePeakDb: samplePeak.map(v => clamp(toDb(v), -90, 0)),
       freq: Array.from(freqSum).map(v => v / Math.max(1, sampleRms.length))
     };
 
@@ -750,22 +807,80 @@ function renderFilters(analysis) {
   `).join('');
 }
 
-document.getElementById('analyzeBtn').addEventListener('click', () => {
-  const s0 = recordedData[0];
-  const s1 = recordedData[1];
-  const s2 = recordedData[2];
+/* ANALYSIS_CORE_START */
+function percentile(values, p) {
+  if (!values || values.length === 0) return -90;
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = clamp(Math.floor((p / 100) * sorted.length), 0, sorted.length - 1);
+  return sorted[idx];
+}
 
-  const gateClose = round1(clamp(s0.maxPeakDb + 4, -60, -35));
+function powerMeanDb(values) {
+  if (!values || values.length === 0) return -90;
+  const meanPower = values.reduce((sum, db) => sum + Math.pow(10, db / 10), 0) / values.length;
+  return 10 * Math.log10(Math.max(meanPower, 1e-9));
+}
+
+function activeFrameRmsDb(frameRmsDb, noiseP95Db) {
+  const threshold = noiseP95Db + 8;
+  let active = frameRmsDb.filter(db => db > threshold);
+  if (active.length < Math.max(3, frameRmsDb.length * 0.1)) {
+    const sorted = [...frameRmsDb].sort((a, b) => b - a);
+    active = sorted.slice(0, Math.max(3, Math.ceil(sorted.length * 0.4)));
+  }
+  return active;
+}
+
+function computeAnalysis(s0, s1, s2, sampleRate) {
+  const noiseRmsDb = powerMeanDb(s0.frameRmsDb);
+  const noiseP95Db = percentile(s0.frameRmsDb, 95);
+  const noisePeakP95Db = percentile(s0.framePeakDb, 95);
+
+  const activeFrames = activeFrameRmsDb(s1.frameRmsDb, noiseP95Db);
+  const activeRmsDb = powerMeanDb(activeFrames);
+  const quietSpeechDb = percentile(activeFrames, 20);
+  const speechPeakP95Db = percentile(s1.framePeakDb, 95);
+  const loudPeakDb = s2.maxPeakDb;
+  const snrDb = activeRmsDb - noiseRmsDb;
+
+  const gateClose = round1(clamp(noisePeakP95Db + 3, -60, -35));
   const gateOpen = round1(clamp(gateClose + 5, -55, -28));
-  const gainDb = round1(clamp(-18 - s1.rmsDb, -6, 12));
-  const postS1Peak = s1.avgPeakDb + gainDb;
+  const gateRisk = gateOpen > quietSpeechDb - 3;
 
-  const dynRange = Math.max(1, s2.maxPeakDb - s1.rmsDb);
-  const compRatio = round1(clamp(dynRange > 22 ? 4.5 : (dynRange > 16 ? 3.5 : 2.5), 2, 6));
-  const compThreshold = round1(clamp(postS1Peak - 5, -30, -10));
-  const makeupGain = round1(clamp((postS1Peak - compThreshold) * (1 - 1/compRatio) * 0.4, 0, 5));
+  // Final loudness target: about -16 LUFS for the voice alone, leaving room
+  // for game audio in the overall mix. In a real OBS test recording, active
+  // RMS of -18.2 dB measured -18 LUFS integrated, so LUFS ~= active RMS + 1 dB
+  // is used as the planning estimate. This is an estimate, not a meter.
+  const targetActiveRmsDb = -17;
+  const targetLufs = -16;
 
-  const binHz = (audioCtx.sampleRate / 2) / s1.freq.length;
+  // Pre-compressor gain: bring active speech to about -21 dB RMS,
+  // while keeping normal peaks and loud peaks from running into the ceiling.
+  const gainDb = round1(clamp(
+    Math.min(-21 - activeRmsDb, -8 - speechPeakP95Db, -1 - loudPeakDb),
+    -12, 18
+  ));
+
+  const dynRange = Math.max(1, loudPeakDb - speechPeakP95Db);
+  const compRatio = round1(clamp(dynRange > 14 ? 4.0 : (dynRange > 9 ? 3.5 : 3.0), 2, 6));
+  const compThreshold = round1(clamp(speechPeakP95Db + gainDb - 8, -32, -12));
+
+  const normalExcess = Math.max(0, speechPeakP95Db + gainDb - compThreshold);
+  const normalGainReduction = normalExcess * (1 - 1 / compRatio);
+  // RMS is reduced less than peak gain reduction; use half as a planning estimate.
+  const makeupGain = round1(clamp(
+    targetActiveRmsDb - (activeRmsDb + gainDb - normalGainReduction * 0.5),
+    0, 12
+  ));
+
+  const predictedActiveRmsDb = activeRmsDb + gainDb - normalGainReduction * 0.5 + makeupGain;
+  const predictedLufs = predictedActiveRmsDb + 1;
+  const loudExcess = Math.max(0, loudPeakDb + gainDb - compThreshold);
+  const loudGainReduction = loudExcess * (1 - 1 / compRatio);
+  const predictedLoudPeakDb = Math.min(-3, loudPeakDb + gainDb - loudGainReduction + makeupGain);
+  const predictedNoiseDb = noiseRmsDb + gainDb + makeupGain;
+
+  const binHz = (sampleRate / 2) / s1.freq.length;
   const bandAvg = (low, high) => {
     const start = Math.floor(low / binHz);
     const end = Math.min(s1.freq.length - 1, Math.ceil(high / binHz));
@@ -776,30 +891,116 @@ document.getElementById('analyzeBtn').addEventListener('click', () => {
   const bLow = bandAvg(120, 280);
   const bMid = bandAvg(1000, 2000);
   const bHigh = bandAvg(5000, 8000);
-
   const eqLow = bLow > bMid + 4 ? -2.5 : (bLow < bMid - 6 ? 1.5 : 0);
   const eqMid = bMid < bLow - 4 ? 2.0 : 0.5;
   const eqHigh = bHigh > bMid - 2 ? -1.5 : 1.0;
 
-  lastAnalysis = {
+  const warnings = [];
+  if (loudPeakDb > -3) warnings.push('hot');
+  if (loudPeakDb < -12) warnings.push('low-level');
+  if (snrDb < 22) warnings.push('low-snr');
+  if (gateRisk) warnings.push('gate-risk');
+  if (predictedLufs < targetLufs - 1.5) warnings.push('below-target');
+
+  return {
     gateClose,
     gateOpen,
     expanderThresh: round1(gateClose + 3),
-    expanderRecJa: s0.rmsDb > -55 ? '任意（ノイズゲートだけで不自然な場合に使用）' : '変更不要（OFF推奨）',
-    expanderRecEn: s0.rmsDb > -55 ? 'Optional (if Noise Gate alone sounds unnatural)' : 'Not needed (OFF recommended)',
+    expanderRecJa: (noiseRmsDb > -55 || gateRisk) ? '任意（ノイズゲートだけで不自然な場合に使用）' : '変更不要（OFF推奨）',
+    expanderRecEn: (noiseRmsDb > -55 || gateRisk) ? 'Optional (if Noise Gate alone sounds unnatural)' : 'Not needed (OFF recommended)',
     eqLow,
     eqMid,
     eqHigh,
-    dynThresh: round1(clamp(s1.avgPeakDb + 2, -30, -10)),
+    dynThresh: round1(clamp(speechPeakP95Db + 2, -30, -10)),
     gainDb,
     compRatio,
     compThreshold,
-    makeupGain
+    makeupGain,
+    diagnosis: {
+      noiseRmsDb: round1(noiseRmsDb),
+      noiseP95Db: round1(noiseP95Db),
+      activeRmsDb: round1(activeRmsDb),
+      quietSpeechDb: round1(quietSpeechDb),
+      speechPeakP95Db: round1(speechPeakP95Db),
+      loudPeakDb: round1(loudPeakDb),
+      snrDb: round1(snrDb),
+      gateRisk,
+      targetLufs,
+      predictedLufs: round1(predictedLufs),
+      predictedLoudPeakDb: round1(predictedLoudPeakDb),
+      predictedNoiseDb: round1(predictedNoiseDb),
+      warnings
+    }
   };
+}
+/* ANALYSIS_CORE_END */
 
+function renderDiagnosis(analysis) {
+  const d = analysis.diagnosis;
+  const ja = currentLang === 'ja';
+  const snrClass = d.snrDb >= 30 ? 'status-good' : 'status-danger';
+  const peakClass = (d.loudPeakDb >= -12 && d.loudPeakDb <= -3) ? 'status-good' : 'status-danger';
+  const loudPeakClass = (d.predictedLoudPeakDb >= -7 && d.predictedLoudPeakDb <= -3) ? 'status-good' : 'status-danger';
+  const lufsClass = Math.abs(d.predictedLufs - d.targetLufs) <= 1.5 ? 'status-good' : 'status-danger';
+  const advice = [];
+  if (d.warnings.includes('hot')) {
+    advice.push(ja
+      ? `大きな声が ${d.loudPeakDb} dB まで来ています。マイク／オーディオインターフェースのゲインを約 ${Math.ceil(d.loudPeakDb + 9)} dB 下げてから、もう一度測定してください。`
+      : `Your loud voice reached ${d.loudPeakDb} dB. Lower the mic/interface gain by about ${Math.ceil(d.loudPeakDb + 9)} dB and measure again.`);
+  }
+  if (d.warnings.includes('low-level')) {
+    advice.push(ja
+      ? '大きな声でもピークが低めです。S/N比が十分ならデジタルゲインで補えますが、マイク位置を近づけるか、ハードウェア側のゲインを少し上げると扱いやすくなります。'
+      : 'Even the loud voice peaks fairly low. Digital gain can compensate if SNR is sufficient, but moving the mic closer or raising hardware gain slightly will make levels easier to handle.');
+  }
+  if (d.warnings.includes('low-snr')) {
+    advice.push(ja
+      ? '声と環境音の差が小さいため、ゲインを上げるだけではノイズも目立ちます。まずマイクを口に近づけ、向きと距離を固定してください。'
+      : 'The gap between voice and room noise is small. Move the mic closer and fix its distance and angle before raising gain.');
+  }
+  if (d.warnings.includes('gate-risk')) {
+    advice.push(ja
+      ? '小さい声と環境音が近いため、ノイズゲートで語尾が切れる可能性があります。ゲートが不自然な場合は、エキスパンダーやノイズ抑制を優先してください。'
+      : 'Quiet speech is close to the noise floor, so a noise gate may cut off word endings. Prefer an expander or noise suppression if it sounds unnatural.');
+  }
+  if (d.warnings.includes('below-target')) {
+    advice.push(ja
+      ? 'ピークの余裕を守ると、目標音量まで届かない見込みです。マイク位置を近づけるか、大きな声との差を小さくしてから再測定してください。'
+      : 'With safe peak headroom, the target loudness may not be reached. Move the mic closer or reduce the gap to your loud voice, then measure again.');
+  }
+  if (advice.length === 0) {
+    advice.push(ja
+      ? '素材の音量とノイズのバランスは良好です。マイクの距離とゲインは、この測定時と同じ状態に保ってください。'
+      : 'The source level and noise balance look good. Keep the mic distance and gain as they were during this measurement.');
+  }
+
+  const item = (label, value, note, cls) => `
+    <div class="diagnosis-item">
+      <div class="label">${label}</div>
+      <div class="value ${cls || ''}">${value}</div>
+      <div class="note">${note}</div>
+    </div>`;
+
+  document.getElementById('diagnosisOutput').innerHTML = `
+    <div class="diagnosis-grid">
+      ${item(ja ? '声とノイズの差（S/N比）' : 'Voice-to-noise gap (SNR)', `${d.snrDb} dB`, ja ? '30 dB以上が良好、22 dB未満は注意' : '30 dB+ is good; below 22 dB needs care', snrClass)}
+      ${item(ja ? '大きな声のピーク' : 'Loud-voice peak', `${d.loudPeakDb} dB`, ja ? '-12〜-3 dB程度が目安（-3 dB超は注意）' : 'Around -12 to -3 dB is a guide (above -3 dB needs care)', peakClass)}
+      ${item(ja ? '推定される最終音量' : 'Estimated final loudness', `${d.predictedLufs} LUFS`, ja ? `声単体の目標は約 ${d.targetLufs} LUFS` : `Voice-only target is about ${d.targetLufs} LUFS`, lufsClass)}
+      ${item(ja ? '大きな声の推定ピーク' : 'Estimated loud peak', `${d.predictedLoudPeakDb} dB`, ja ? 'リミッター上限は -3 dB' : 'Limiter ceiling is -3 dB', loudPeakClass)}
+    </div>
+    <ul class="diagnosis-advice">${advice.map(a => `<li>${a}</li>`).join('')}</ul>
+    <p class="export-note">${ja ? '最終音量は録音フレームからの推定値です。OBSへ設定したあとの実測確認で微調整してください。' : 'Final loudness is estimated from the recorded frames. Fine-tune it after measuring the processed OBS output.'}</p>`;
+}
+
+document.getElementById('analyzeBtn').addEventListener('click', () => {
+  const s0 = recordedData[0];
+  const s1 = recordedData[1];
+  const s2 = recordedData[2];
+  lastAnalysis = computeAnalysis(s0, s1, s2, audioCtx.sampleRate);
+  renderDiagnosis(lastAnalysis);
   renderFilters(lastAnalysis);
   document.getElementById('resultArea').style.display = 'block';
-  drawEqChart(s1.freq, audioCtx.sampleRate, eqLow, eqMid, eqHigh);
+  drawEqChart(s1.freq, audioCtx.sampleRate, lastAnalysis.eqLow, lastAnalysis.eqMid, lastAnalysis.eqHigh);
   document.getElementById('resultArea').scrollIntoView({ behavior: 'smooth' });
 });
 
@@ -932,7 +1133,7 @@ function buildObsFilterList(d) {
       num: { ratio: d.compRatio, threshold: d.compThreshold, output_gain: d.makeupGain },
       int: { attack_time: 6, release_time: 60 } },
     { no: 8, id: 'limiter_filter', label: { ja: 'リミッター', en: 'Limiter' },
-      num: { threshold: -2.0 },
+      num: { threshold: -3.0 },
       int: { release_time: 60 } }
   ];
 }
@@ -1225,6 +1426,157 @@ function renderObsExportTexts() {
 
 document.getElementById('exportLuaBtn').addEventListener('click', downloadObsLua);
 renderObsExportTexts();
+
+/* REANALYSIS_CORE_START */
+function kWeightingCoefficients(sampleRate) {
+  const shelfF = 1681.974450955533;
+  const shelfG = 3.999843853973347;
+  const shelfQ = 0.7071752369554196;
+  const k1 = Math.tan(Math.PI * shelfF / sampleRate);
+  const vh = Math.pow(10, shelfG / 20);
+  const vb = Math.pow(vh, 0.4996667741545416);
+  const a01 = 1 + k1 / shelfQ + k1 * k1;
+  const shelf = {
+    b: [(vh + vb * k1 / shelfQ + k1 * k1) / a01, 2 * (k1 * k1 - vh) / a01, (vh - vb * k1 / shelfQ + k1 * k1) / a01],
+    a: [1, 2 * (k1 * k1 - 1) / a01, (1 - k1 / shelfQ + k1 * k1) / a01]
+  };
+  const hpF = 38.13547087602444;
+  const hpQ = 0.5003270373238773;
+  const k2 = Math.tan(Math.PI * hpF / sampleRate);
+  const a02 = 1 + k2 / hpQ + k2 * k2;
+  const highpass = {
+    b: [1, -2, 1],
+    a: [1, 2 * (k2 * k2 - 1) / a02, (1 - k2 / hpQ + k2 * k2) / a02]
+  };
+  return [shelf, highpass];
+}
+
+function applyBiquad(samples, coeff) {
+  const out = new Float64Array(samples.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const x = samples[i];
+    const y = coeff.b[0] * x + coeff.b[1] * x1 + coeff.b[2] * x2 - coeff.a[1] * y1 - coeff.a[2] * y2;
+    out[i] = y;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+  }
+  return out;
+}
+
+function measureProcessedAudio(channels, sampleRate) {
+  const length = channels[0].length;
+  let peak = 0;
+  for (const ch of channels) {
+    for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(ch[i]));
+  }
+  const peakDb = peak > 0 ? 20 * Math.log10(peak) : -90;
+
+  const coeffs = kWeightingCoefficients(sampleRate);
+  const weighted = channels.map(ch => {
+    let data = Float64Array.from(ch);
+    for (const coeff of coeffs) data = applyBiquad(data, coeff);
+    return data;
+  });
+
+  const blockSize = Math.round(sampleRate * 0.4);
+  const hop = Math.round(sampleRate * 0.1);
+  const blockPowers = [];
+  const blockRmsDb = [];
+  for (let start = 0; start + blockSize <= length; start += hop) {
+    let power = 0;
+    for (const ch of weighted) {
+      let sum = 0;
+      for (let i = start; i < start + blockSize; i++) sum += ch[i] * ch[i];
+      power += sum / blockSize;
+    }
+    blockPowers.push(power);
+    // Mono-equivalent RMS for display: average channel power.
+    blockRmsDb.push(10 * Math.log10(Math.max(power / channels.length, 1e-9)));
+  }
+
+  const loudnessOf = (powers) => {
+    if (!powers.length) return -90;
+    const mean = powers.reduce((a, b) => a + b, 0) / powers.length;
+    return -0.691 + 10 * Math.log10(Math.max(mean, 1e-9));
+  };
+  const absoluteGated = blockPowers.filter(p => loudnessOf([p]) > -70);
+  const preliminary = loudnessOf(absoluteGated);
+  const relativeGated = absoluteGated.filter(p => loudnessOf([p]) > preliminary - 10);
+  const integratedLufs = loudnessOf(relativeGated.length ? relativeGated : absoluteGated);
+
+  const sortedRms = [...blockRmsDb].sort((a, b) => a - b);
+  const noiseDb = sortedRms.length ? sortedRms[Math.floor(sortedRms.length * 0.1)] : -90;
+  const activeRmsDb = sortedRms.length ? sortedRms[Math.floor(sortedRms.length * 0.9)] : -90;
+
+  const targetLufs = -16;
+  const loudnessDelta = targetLufs - integratedLufs;
+  // Deadband: recordings vary with phrasing and pauses, so do not chase
+  // small deviations. Outside the band, apply only half the correction.
+  let adjustmentDb = Math.abs(loudnessDelta) <= 1.5 ? 0 : clamp(loudnessDelta * 0.5, -4, 3);
+  if (peakDb > -1) adjustmentDb = Math.min(adjustmentDb, -1 - peakDb);
+  adjustmentDb = Math.round(adjustmentDb * 2) / 2;
+
+  return {
+    durationSec: Math.round(length / sampleRate * 10) / 10,
+    integratedLufs: Math.round(integratedLufs * 10) / 10,
+    peakDb: Math.round(peakDb * 10) / 10,
+    activeRmsDb: Math.round(activeRmsDb * 10) / 10,
+    noiseDb: Math.round(noiseDb * 10) / 10,
+    targetLufs,
+    adjustmentDb
+  };
+}
+/* REANALYSIS_CORE_END */
+
+let lastReanalysis = null;
+
+function renderReanalysis(result) {
+  const out = document.getElementById('reanalysisOutput');
+  const ja = currentLang === 'ja';
+  const lufsClass = (result.integratedLufs >= -18 && result.integratedLufs <= -14) ? 'status-good' : 'status-danger';
+  const peakClass = result.peakDb <= -1 ? 'status-good' : 'status-danger';
+  const peakLimited = result.integratedLufs < -18 && result.peakDb >= -1.5;
+  const advice = peakLimited
+    ? (ja ? 'ピークはすでに上限付近にあるため、出力ゲインだけを上げるとリミッターが強く働きます。現在の音量で問題なければこのままでも構いません。もう少し大きくしたい場合は、コンプレッサーの閾値を2〜3 dB下げてから、出力ゲインを少しずつ上げてください。' : 'Peaks are already near the ceiling, so raising output gain alone will drive the limiter harder. Keeping the current level is fine; to get louder, lower the compressor threshold by 2-3 dB first, then raise output gain gradually.')
+    : Math.abs(result.adjustmentDb) < 0.5
+    ? (ja ? '最終音量は目標付近です。コンプレッサーの出力ゲインはこのままで問題ありません。' : 'Final loudness is close to the target. Keep the compressor output gain as it is.')
+    : (ja
+        ? `コンプレッサーの出力ゲインを ${result.adjustmentDb > 0 ? '+' : ''}${result.adjustmentDb.toFixed(1)} dB 調整してください。調整後はもう一度短く録画して確認するのがおすすめです。`
+        : `Adjust the compressor output gain by ${result.adjustmentDb > 0 ? '+' : ''}${result.adjustmentDb.toFixed(1)} dB, then record again briefly to confirm.`);
+
+  out.innerHTML = `
+    <div class="diagnosis-grid">
+      <div class="diagnosis-item"><div class="label">${ja ? '実測の最終音量' : 'Measured loudness'}</div><div class="value ${lufsClass}">${result.integratedLufs} LUFS</div><div class="note">${ja ? `目標は約 ${result.targetLufs} LUFS（-18〜-14が許容範囲）` : `Target is about ${result.targetLufs} LUFS (-18 to -14 is acceptable)`}</div></div>
+      <div class="diagnosis-item"><div class="label">${ja ? '最大ピーク' : 'Peak'}</div><div class="value ${peakClass}">${result.peakDb} dB</div><div class="note">${ja ? '-1 dB以下が目安' : '-1 dB or lower is a guide'}</div></div>
+      <div class="diagnosis-item"><div class="label">${ja ? '発声部分のRMS' : 'Active RMS'}</div><div class="value">${result.activeRmsDb} dB</div><div class="note">${ja ? `録音時間 ${result.durationSec} 秒` : `Duration ${result.durationSec}s`}</div></div>
+      <div class="diagnosis-item"><div class="label">${ja ? '無発声付近のレベル' : 'Quiet-section level'}</div><div class="value">${result.noiseDb} dB</div><div class="note">${ja ? 'ゲート後の目安' : 'After gating, approximate'}</div></div>
+    </div>
+    <ul class="diagnosis-advice"><li>${advice}</li></ul>`;
+}
+
+async function handleReanalysisFile(file) {
+  const out = document.getElementById('reanalysisOutput');
+  const ja = currentLang === 'ja';
+  if (!file) return;
+  out.innerHTML = `<p class="export-note">${ja ? '読み込み中…' : 'Loading…'}</p>`;
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buffer = await ctx.decodeAudioData(arrayBuffer);
+    const channels = [];
+    for (let i = 0; i < buffer.numberOfChannels; i++) channels.push(buffer.getChannelData(i));
+    lastReanalysis = measureProcessedAudio(channels, buffer.sampleRate);
+    await ctx.close();
+    renderReanalysis(lastReanalysis);
+  } catch (e) {
+    out.innerHTML = `<p class="export-note status-danger">${ja ? 'このファイルを読み込めませんでした。OBSの録画形式をMP4にするか、WAV／MP3などの音声ファイルでお試しください。' : 'Could not read this file. Try an MP4 recording from OBS, or an audio file such as WAV or MP3.'}</p>`;
+  }
+}
+
+document.getElementById('reanalysisFile').addEventListener('change', (event) => {
+  handleReanalysisFile(event.target.files[0]);
+});
+
 </script>
 </body>
 </html>
